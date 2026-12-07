@@ -1,0 +1,12 @@
+id	driver	backend	linker	cache	status
+T01	cargo	LLVM	default	target	smoke-only
+T02	cargo	LLVM	default	sccache	planned
+T03	mbx	LLVM	default	mbx	planned
+T04	forge	Forge (may fall back)	default	forge	planned
+T05	forge --llvm	LLVM	default	forge	planned
+T06	cargo	Cranelift	default	target	planned
+T07	cargo	LLVM	mold	target	planned
+T08	cargo	LLVM	Wild	target	planned
+T09	mbx	LLVM	mold	mbx	planned
+T10	cargo	LLVM	mold	sccache	planned
+T11	cargo	LLVM	Wild	sccache	planned
