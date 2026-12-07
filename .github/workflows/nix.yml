@@ -1,0 +1,35 @@
+name: Nix environment validation
+on:
+  push:
+    paths:
+      - flake.nix
+      - flake.lock
+      - .github/workflows/nix.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  shell:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: cachix/install-nix-action@v31
+      - name: Resolve lock if absent
+        run: |
+          if test ! -f flake.lock; then nix flake lock; fi
+          nix flake metadata --no-update-lock-file
+      - name: Expose generated lock for review
+        run: cat flake.lock
+      - name: Verify environment
+        run: |
+          nix develop --no-update-lock-file --command bash -c 'set -eu; rustc -vV; cargo --version; sccache --version; mold --version; cargo test --locked; cargo run --locked -- smoke results/local/nix-ci'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nix-validation
+          path: |
+            flake.lock
+            results/local/nix-ci/status
+            results/local/nix-ci/measurements.csv
+            results/local/nix-ci/*.stderr

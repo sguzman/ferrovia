@@ -9,7 +9,7 @@ Updated 2026-12-07. Approved scope: C01–C10 in docs/campaigns.md. Main branch 
 - Smoke timings are validation only; no conclusions about Forge or MBX.
 
 ## Next (C01, in order)
-1. Generate and commit Nix lockfile using a real Nix environment; validate shell.
+1. Nix validation workflow authored; retrieve generated lock from the CI log, commit it, and verify locked-shell CI. Local agent runtime has no Nix executable.
 2. Pin Forge release, compatible rustc, MBX and sccache versions; record installation/checksums and actual invocation. Confirm Linux backend and cache directories.
 3. Add isolated adapter environments, effective backend/fallback capture, job limits, dependency prefetched/offline tests, and explicit profile policy. Validate T01–T05 on a small multi-crate fixture; verify executable outputs.
 4. Add seeded balanced scheduling, repetitions, resource collection, and resumable manifests with immutable run IDs. Test interruption/restart. Batch target-host QA after smoke tests are green.
