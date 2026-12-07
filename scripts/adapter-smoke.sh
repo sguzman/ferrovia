@@ -84,6 +84,12 @@ EOF
       test "$("$d/diagnostic-target/debug/fixture" 5)" = 39
       echo "Diagnostic stderr ($id):"
       cat "$d/backend.stderr"
+      if [[ "$id" == T04 ]]; then
+        grep -Eq "^func @.*ferrovia_backend_probe" "$d/backend.stderr"
+      else
+        grep -Fq "compiling with LLVM: --llvm" "$d/backend.stderr"
+        if grep -Eq "^func @.*ferrovia_backend_probe" "$d/backend.stderr"; then exit 1; fi
+      fi
       grep -E -- 'codegen-backend|forge: warning:|FORGE|rustc.*crate-name' "$d/cold.stderr" || true
     fi
   ) > "$d/probe.log" 2>&1

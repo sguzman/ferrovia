@@ -13,7 +13,9 @@ fn expected(mut x: u64, delta: u64) -> u64 {
 }
 
 fn fixture(delta: u64) -> String {
-    let mut src = String::from("fn main() {\n    let mut x: u64 = std::env::args().nth(1).unwrap().parse().unwrap();\n");
+    let mut src = String::from("mod adapters;
+
+fn main() {\n    let mut x: u64 = std::env::args().nth(1).unwrap().parse().unwrap();\n");
     for i in 1..=STEPS {
         src.push_str(&format!("    x = x.wrapping_mul(6364136223846793005).wrapping_add({});\n", i as u64 + if i == STEPS { delta } else { 0 }));
     }
@@ -96,6 +98,7 @@ fn smoke(dir: &Path) -> io::Result<()> {
 fn main() -> io::Result<()> {
     let args: Vec<_> = env::args_os().skip(1).collect();
     match args.as_slice() {
+        [mode] if mode == "matrix" => { adapters::print_matrix(); Ok(()) },
         [mode, dir] if mode == "smoke" => smoke(Path::new(dir)),
         _ => Err(error("usage: ferrovia smoke NEW_RUN_DIRECTORY")),
     }
