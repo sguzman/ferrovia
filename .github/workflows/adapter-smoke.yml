@@ -2,6 +2,9 @@ name: Adapter smoke
 on:
   push:
     paths:
+      - src/**
+      - Cargo.toml
+      - Cargo.lock
       - scripts/adapter-smoke.sh
       - scripts/provision-probe.sh
       - toolchains/releases.env
@@ -21,11 +24,24 @@ jobs:
       - name: Validate five adapters
         run: |
           nix shell --inputs-from . nixpkgs#sccache --command bash scripts/adapter-smoke.sh "$RUNNER_TEMP/ferrovia-tools" "$RUNNER_TEMP/ferrovia-adapters"
+      - name: Validate Rust orchestration
+        run: |
+          nix shell --inputs-from . nixpkgs#sccache --command bash -eu -c '
+            source toolchains/releases.env
+            tools="$RUNNER_TEMP/ferrovia-tools"
+            cargo run --locked -- adapter-smoke "$tools" "$RUNNER_TEMP/ferrovia-rust" "$(rustup which --toolchain "$RUST_VERSION" cargo)" "$(rustup which --toolchain "$RUST_VERSION" rustc)" "$(find "$tools/mbx" -type f -name mbx -print -quit)" "$(command -v sccache)" "${RUSTUP_HOME:-$HOME/.rustup}"
+            test "$(cat "$RUNNER_TEMP/ferrovia-rust/status")" = passed
+            test "$(grep -c ",true$" "$RUNNER_TEMP/ferrovia-rust/measurements.csv")" = 20
+          '
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: adapter-smoke
           path: |
+            ${{ runner.temp }}/ferrovia-rust/measurements.csv
+            ${{ runner.temp }}/ferrovia-rust/status
+            ${{ runner.temp }}/ferrovia-rust/T*/*.stderr
+            ${{ runner.temp }}/ferrovia-rust/T*/*.stdout
             ${{ runner.temp }}/ferrovia-adapters/T*/status
             ${{ runner.temp }}/ferrovia-adapters/T*/probe.log
             ${{ runner.temp }}/ferrovia-adapters/T*/*.stderr

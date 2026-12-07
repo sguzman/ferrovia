@@ -1,4 +1,5 @@
 mod adapters;
+mod orchestration;
 
 use std::{env, fs, io, path::Path, process::{Command, Output}, time::Instant};
 
@@ -99,6 +100,16 @@ fn main() -> io::Result<()> {
     let args: Vec<_> = env::args_os().skip(1).collect();
     match args.as_slice() {
         [mode] if mode == "matrix" => { adapters::print_matrix(); Ok(()) },
+        [mode, tools, dir, cargo, rustc, mbx, sccache, rustup] if mode == "adapter-smoke" => {
+            let paths = adapters::Paths {
+                cargo: cargo.into(), rustc: rustc.into(), mbx: mbx.into(),
+                forge: Path::new(tools).join("forge/bin/forge"),
+                sccache: sccache.into(), rustup_home: rustup.into(),
+                rust_version: "1.100.1".into(),
+                path: std::env::join_paths([Path::new(cargo).parent().ok_or_else(|| error("cargo path"))?, Path::new("/usr/bin"), Path::new("/bin")]).map_err(|e| error(e.to_string()))?,
+            };
+            orchestration::run(&paths, Path::new(tools), Path::new(dir))
+        },
         [mode, dir] if mode == "smoke" => smoke(Path::new(dir)),
         _ => Err(error("usage: ferrovia smoke NEW_RUN_DIRECTORY")),
     }
