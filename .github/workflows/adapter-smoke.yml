@@ -1,0 +1,32 @@
+name: Adapter smoke
+on:
+  push:
+    paths:
+      - scripts/adapter-smoke.sh
+      - scripts/provision-probe.sh
+      - toolchains/releases.env
+      - .github/workflows/adapter-smoke.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  adapters:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: cachix/install-nix-action@v31
+      - name: Provision pinned releases
+        run: bash scripts/provision-probe.sh "$RUNNER_TEMP/ferrovia-tools"
+      - name: Validate five adapters
+        run: |
+          nix shell --inputs-from . nixpkgs#sccache --command bash scripts/adapter-smoke.sh "$RUNNER_TEMP/ferrovia-tools" "$RUNNER_TEMP/ferrovia-adapters"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: adapter-smoke
+          path: |
+            ${{ runner.temp }}/ferrovia-adapters/T*/status
+            ${{ runner.temp }}/ferrovia-adapters/T*/probe.log
+            ${{ runner.temp }}/ferrovia-adapters/T*/*.stderr
+            ${{ runner.temp }}/ferrovia-adapters/T*/*.stdout

@@ -10,8 +10,8 @@ Updated 2026-12-07. Approved scope: C01–C10 in docs/campaigns.md. Main branch 
 
 ## Next (C01, in order)
 1. Complete: locked Nix checkout verified.
-2. Active: Forge v0.1.6 and MBX v2.0.1 release URLs and SHA256 pinned in toolchains/releases.env. Forge tagged README specifies Rust 1.100.1, chosen as candidate common compiler (distinct from Nix baseline 1.91.1). CI probe verifies archives, installs compiler and checks setup/CLI; inspect result, then verify cache directories and matching compiler across adapters. Do not infer compatibility before test.
-3. Add isolated adapter environments, effective backend/fallback capture, job limits, dependency prefetched/offline tests, and explicit profile policy. Validate T01–T05 on a small multi-crate fixture; verify executable outputs.
+2. Active: Forge v0.1.6 and MBX v2.0.1 release URLs and SHA256 pinned in toolchains/releases.env. Forge tagged README specifies Rust 1.100.1, chosen as candidate common compiler (distinct from Nix baseline 1.91.1). [CI probe 47858826464](https://github.com/sguzman/ferrovia/actions/runs/47858826464) passed: checksums, Rust/Cargo 1.100.1, MBX 2.0.1, Forge doctor native plugin match. See docs/adapters.md.
+3. Active: CI-only scripts/adapter-smoke.sh exercises T01–T05 on two-crate fixture with isolated homes and explicit caches, cold/warm/edit and output checks. Verify CI, fix failures, check effective cache paths and fallback logs; then migrate adapters into Rust harness. Smoke uses incremental off; matched profile policy still pending. No performance results.
 4. Add seeded balanced scheduling, repetitions, resource collection, and resumable manifests with immutable run IDs. Test interruption/restart. Batch target-host QA after smoke tests are green.
 
 Do not start C02 until C01 acceptance is satisfied. Continue means execute the next unfinished item. Do not fabricate results or repeatedly rebuild the harness/dependencies unless changes require it. Keep evidence in the repo and update this file after each verified milestone.
