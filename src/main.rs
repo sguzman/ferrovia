@@ -1,3 +1,5 @@
+mod adapters;
+
 use std::{env, fs, io, path::Path, process::{Command, Output}, time::Instant};
 
 const MANIFEST: &str = "[package]\nname = \"fixture\"\nversion = \"0.1.0\"\nedition = \"2021\"\n[workspace]\n";
@@ -13,9 +15,7 @@ fn expected(mut x: u64, delta: u64) -> u64 {
 }
 
 fn fixture(delta: u64) -> String {
-    let mut src = String::from("mod adapters;
-
-fn main() {\n    let mut x: u64 = std::env::args().nth(1).unwrap().parse().unwrap();\n");
+    let mut src = String::from("fn main() {\n    let mut x: u64 = std::env::args().nth(1).unwrap().parse().unwrap();\n");
     for i in 1..=STEPS {
         src.push_str(&format!("    x = x.wrapping_mul(6364136223846793005).wrapping_add({});\n", i as u64 + if i == STEPS { delta } else { 0 }));
     }
@@ -110,6 +110,8 @@ mod tests {
     #[test]
     fn generator_is_deterministic() {
         assert_eq!(fixture(0), fixture(0));
+        assert!(fixture(0).starts_with("fn main()"));
+        assert!(!fixture(0).contains("mod adapters"));
         let a = fixture(0);
         let b = fixture(1);
         assert_eq!(a.lines().zip(b.lines()).filter(|(x,y)| x != y).count(), 1);
