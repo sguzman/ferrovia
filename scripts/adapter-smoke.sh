@@ -29,8 +29,8 @@ name = "math"
 version = "0.1.0"
 edition = "2021"
 EOF
-  echo 'pub fn f(x: u64) -> u64 { x.wrapping_mul(7).wrapping_add(3) }' > "$d/fixture/math/src/lib.rs"
-  echo 'fn main() { let x: u64 = std::env::args().nth(1).unwrap().parse().unwrap(); println!("{}", math::f(x)); }' > "$d/fixture/src/main.rs"
+  echo '#[inline(never)] pub fn ferrovia_backend_probe(x: u64) -> u64 { x.wrapping_mul(7).wrapping_add(3) }' > "$d/fixture/math/src/lib.rs"
+  echo 'fn main() { let x: u64 = std::env::args().nth(1).unwrap().parse().unwrap(); println!("{}", math::ferrovia_backend_probe(x)); }' > "$d/fixture/src/main.rs"
   (
     cd "$d/fixture"
     base=(env -i "HOME=$d/home" "XDG_CACHE_HOME=$d/cache" "CARGO_HOME=$d/cargo" "RUSTUP_HOME=$rustup_home" "RUSTUP_TOOLCHAIN=$RUST_VERSION" "PATH=$(dirname "$cargo"):/usr/bin:/bin" "RUSTC=$rustc" "CARGO=$cargo" "CARGO_NET_OFFLINE=true" "CARGO_INCREMENTAL=0" "LANG=C.UTF-8")
@@ -59,7 +59,7 @@ EOF
     "${base[@]}" "$rustc" -vV
     for scenario in cold warm edit; do
       if [[ "$scenario" == edit ]]; then
-        echo 'pub fn f(x: u64) -> u64 { x.wrapping_mul(7).wrapping_add(4) }' > math/src/lib.rs
+        echo '#[inline(never)] pub fn ferrovia_backend_probe(x: u64) -> u64 { x.wrapping_mul(7).wrapping_add(4) }' > math/src/lib.rs
       fi
       "${base[@]}" "${cmd[@]}" "${args[@]}" > "$d/$scenario.stdout" 2> "$d/$scenario.stderr"
       expected=38; [[ "$scenario" != edit ]] || expected=39
@@ -75,7 +75,15 @@ EOF
     if [[ "$id" == T02 ]]; then "${base[@]}" "$sccache" --show-stats; fi
     if [[ "$id" == T04 || "$id" == T05 ]]; then
       "${base[@]}" "$forge" store status
+      # Diagnostic-only build, bypass cache and use a fresh target. IR dump is
+      # backend-specific evidence; never enable it in measured runs.
+      diagnostic=(build --locked --offline --jobs 2 --target-dir "$d/diagnostic-target" --no-store)
+      if [[ "$id" == T05 ]]; then diagnostic+=(--llvm); fi
+      "${base[@]}" FORGE_DUMP_IR=1 FORGE_DUMP_FILTER=ferrovia_backend_probe "$forge" "${diagnostic[@]}" > "$d/backend.stdout" 2> "$d/backend.stderr"
       echo "Compiler backend evidence ($id):"
+      test "$("$d/diagnostic-target/debug/fixture" 5)" = 39
+      echo "Diagnostic stderr ($id):"
+      cat "$d/backend.stderr"
       grep -E -- 'codegen-backend|forge: warning:|FORGE|rustc.*crate-name' "$d/cold.stderr" || true
     fi
   ) > "$d/probe.log" 2>&1
