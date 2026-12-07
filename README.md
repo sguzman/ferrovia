@@ -15,7 +15,7 @@ cargo run --locked -- smoke results/local/run-001
 
 The second command creates a new run directory (must not already exist), generates a deterministic dependency-free fixture, runs cold-target, no-change and edit builds with Cargo, checks output against an independent calculation and saves logs, versions, binary sizes and wall-clock durations. These are validation measurements, **not publishable benchmarks**. Never delete your own compiler caches to run Ferrovia.
 
-Optional: `nix develop` supplies the baseline tooling. The nixpkgs branch is provisional until the lockfile is committed. Forge and MBX are deliberately not installed automatically.
+Optional: `nix develop` supplies the baseline tooling. The nixpkgs baseline is pinned in flake.lock; compatibility with Forge and MBX remains to be tested. Forge and MBX are deliberately not installed automatically.
 
 ## Results policy
 
