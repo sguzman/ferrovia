@@ -46,12 +46,12 @@ EOF
         ;;
       T03)
         base+=("MBX_CACHE_DIR=$d/cache/mbx" "MBX_SHARED_INCREMENTAL=0")
-        "${base[@]}" "$mbx" cache dir
+        test "$("${base[@]}" "$mbx" cache dir)" = "$d/cache/mbx/actions"
         cmd=("$mbx");;
       T04|T05)
         cp -a "$tools/forge" "$d/forge"
         base+=("FORGE_HOME=$d/forge" "FORGE_STORE=$d/cache/forge" "FORGE_OFFLINE=1" "FORGE_CARGO=$cargo" "FORGE_RUSTC=$rustc" "FORGE_VERBOSE=1")
-        "${base[@]}" "$forge" store path
+        test "$("${base[@]}" "$forge" store path)" = "$d/cache/forge"
         cmd=("$forge")
         if [[ "$id" == T05 ]]; then args+=(--llvm); fi
         ;;
@@ -66,7 +66,18 @@ EOF
       test "$("$d/target/debug/fixture" 5)" = "$expected"
       echo "$scenario passed"
     done
+    # A fresh target with the same shared store distinguishes cache reuse from Cargo freshness.
+    args=(build --locked --offline --jobs 2 --target-dir "$d/fresh-target" -vv)
+    if [[ "$id" == T05 ]]; then args+=(--llvm); fi
+    "${base[@]}" "${cmd[@]}" "${args[@]}" > "$d/fresh.stdout" 2> "$d/fresh.stderr"
+    test "$("$d/fresh-target/debug/fixture" 5)" = 39
+    echo "fresh-target passed"
     if [[ "$id" == T02 ]]; then "${base[@]}" "$sccache" --show-stats; fi
+    if [[ "$id" == T04 || "$id" == T05 ]]; then
+      "${base[@]}" "$forge" store status
+      echo "Compiler backend evidence ($id):"
+      grep -E -- 'codegen-backend|forge: warning:|FORGE|rustc.*crate-name' "$d/cold.stderr" || true
+    fi
   ) > "$d/probe.log" 2>&1
   echo passed > "$d/status"
 done
