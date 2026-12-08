@@ -1,0 +1,5 @@
+# C02 cold scaling — workload generator v1
+
+Initial deterministic source families: direct integer arithmetic, trait-mediated arithmetic (initially a single implementation, not a genuinely monomorphization-heavy workload), and declarative macro invocations. All use runtime input and observable wrapping checksum; generated functions are bounded to 128 statements. Physical Rust LOC includes function declarations/calls and excludes manifests. Exact requested tiers: 100, 1k, 10k, 50k, 100k. Million-line generation requires explicit opt-in after feasibility assessment. No padding comments.
+
+The initial trait and macro families are controlled syntax contrasts, not yet representative of complex generic or macro workloads. Expand dependency/workspace and distinct monomorphization families before final campaign acceptance. Next: compile/run generated fixtures in CI, integrate cold-only scheduling and separate matched debug/release policies, seven repetitions and warmup per protocol. Do not rank CI timing.

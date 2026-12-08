@@ -24,3 +24,6 @@ Target desktop QA (2026-12-08, checkout 75e1f17): user terminal transcript confi
 
 ## C01 closure — verified target evidence
 All 20 rows, per-cell rows, expected executable outputs, exit codes, and raw CPU/RSS records verified from uploaded archive. Path-free CSV and audit summary in evidence/c01/. All approved C01 acceptance criteria satisfied. No rerun necessary. C02 is next: deterministic source families, LOC accounting, debug/release profiles and balanced repeated cold builds; gate large tiers on feasibility. Use locked Nix environment and batch desktop QA. No performance ranking yet.
+
+## C02 active
+Deterministic exact-LOC generator v1 implemented for integer, trait-mediated and macro syntax workloads; 1M tier opt-in gated. Unit tests authored; compile/run validation pending. Trait family is not yet monomorphization-heavy. Next: executable correctness CI and cold-only profile/repetition integration. See docs/c02-workloads.md.

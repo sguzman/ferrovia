@@ -3,6 +3,7 @@ mod orchestration;
 mod schedule;
 mod resources;
 mod provenance;
+mod workloads;
 
 use std::{env, fs, io, path::Path, process::{Command, Output}, time::Instant};
 
@@ -112,6 +113,11 @@ fn main() -> io::Result<()> {
                 path: std::env::join_paths([Path::new(cargo).parent().ok_or_else(|| error("cargo path"))?, Path::new("/usr/bin"), Path::new("/bin")]).map_err(|e| error(e.to_string()))?,
             };
             orchestration::run(&paths, Path::new(tools), Path::new(dir))
+        },
+        [mode, family, loc, dir] if mode == "generate" => {
+            let family = family.to_str().ok_or_else(|| error("invalid family"))?;
+            let loc = loc.to_str().and_then(|v| v.parse().ok()).ok_or_else(|| error("invalid LOC"))?;
+            workloads::generate(Path::new(dir), family, loc)
         },
         [mode, dir] if mode == "smoke" => smoke(Path::new(dir)),
         _ => Err(error("usage: ferrovia smoke NEW_RUN_DIRECTORY")),
