@@ -13,4 +13,4 @@
 | C09 | Resource efficiency | CPU time, peak aggregate memory, disk use and available energy measurements; parallel builds |
 | C10 | Recommendations | Publish raw evidence, uncertainty, compatibility caveats and decision matrix; static dashboard |
 
-All campaigns pending except C01 bootstrap work. The 1M LOC stress tier is gated by runtime/disk feasibility; unsupported is a valid recorded outcome. Real-world corpus selection and external tool compatibility are C01/C08 tasks, not established facts.
+C01 complete (desktop evidence audited in evidence/c01/); C02 next. C03–C10 pending. The 1M LOC stress tier is gated by runtime/disk feasibility; unsupported is a valid recorded outcome. Real-world corpus selection and external tool compatibility are C01/C08 tasks, not established facts.
