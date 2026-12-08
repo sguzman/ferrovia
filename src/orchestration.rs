@@ -2,17 +2,17 @@ use crate::{adapters::{Paths, Tool}, error, record, schedule, resources, provena
 use std::{fs, io::{self, Write}, path::Path, process::Command, time::Instant};
 
 pub fn run(paths: &Paths, provisioned: &Path, root: &Path) -> io::Result<()> {
-    if std::env::var("CI").as_deref() != Ok("true") {
-        return Err(error("adapter smoke currently restricted to isolated CI runners"));
+    if std::env::var("CI").as_deref() != Ok("true") && std::env::var("FERROVIA_LOCAL_QA").as_deref() != Ok("1") {
+        return Err(error("explicit local QA opt-in required"));
     }
     let blocks: usize = std::env::var("FERROVIA_BLOCKS").unwrap_or_else(|_| "1".into()).parse().map_err(|_| error("invalid block count"))?;
     let seed: u64 = std::env::var("FERROVIA_SEED").unwrap_or_else(|_| "42".into()).parse().map_err(|_| error("invalid seed"))?;
     if !(1..=20).contains(&blocks) { return Err(error("block count must be 1..=20")); }
     let resume = std::env::var("FERROVIA_RESUME").as_deref() == Ok("1");
     let pause_after = std::env::var("FERROVIA_PAUSE_AFTER").ok().map(|v| v.parse::<usize>().map_err(|_| error("invalid pause count"))).transpose()?;
-    let identity = provenance::capture(paths)?;
+    let identity = provenance::capture(paths, provisioned)?;
     if !resume { fs::create_dir(root)?; }
-    let plan = format!("schema\t3\npolicy\tmatched-dev-v1\njobs\t2\nseed\t{seed}\nblocks\t{blocks}\ncommit\t{}\n", std::env::var("GITHUB_SHA").map_err(|_| error("CI commit required"))?);
+    let plan = format!("schema\t3\npolicy\tmatched-dev-v1\njobs\t2\nseed\t{seed}\nblocks\t{blocks}\ncommit\t{}\n", std::env::var("FERROVIA_COMMIT").or_else(|_| std::env::var("GITHUB_SHA")).map_err(|_| error("source commit required"))?);
     let root = root.canonicalize()?;
     if resume {
         if fs::read_to_string(root.join("plan.tsv"))? != plan { return Err(error("resume plan mismatch")); }
