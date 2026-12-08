@@ -31,3 +31,5 @@ Deterministic exact-LOC generator v1 implemented for integer, trait-mediated and
 Generator v1 unit/regression CI passed (48160969924, 48160969943). Added pinned-Nix executable correctness CI for three families at 100/1k/10k LOC in debug and release (18 checks); pending execution. Larger tiers retain source-generation tests, not yet compiled. Next cold-only runner integration.
 
 C02 cold-only runner integrated with existing isolation, plan/resume, timing and checksum checks. Single family/LOC/profile per run; release requested opt3/debug0/LTO off/CGU16/incremental off; effective Forge release settings not yet verified. 1M blocked in runner. CI compilation and explicit cold matrix execution pending; do not run on desktop yet.
+
+CI 48167113384 passed all 18 generated program checks; bootstrap 48167113314 and adapter regression 48167113308 passed. Added explicit cold-only CI: integer 100 LOC, 2 blocks, 5 tools, both profiles, pause/resume with preserved row digests (20 total). Release manifest policy label corrected. Pending actual cold matrix results and Forge flag inspection.

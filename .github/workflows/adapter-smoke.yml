@@ -9,6 +9,7 @@ on:
       - flake.lock
       - scripts/local-qa.sh
       - scripts/adapter-smoke.sh
+      - scripts/cold-check.sh
       - scripts/provision-probe.sh
       - toolchains/releases.env
       - .github/workflows/adapter-smoke.yml
@@ -47,6 +48,8 @@ jobs:
             test "$(grep -c ",true$" "$RUNNER_TEMP/ferrovia-rust/measurements.csv")" = 100
             awk -F, '\''NR>1 { if (NF!=10 || $7 !~ /^[0-9]+([.][0-9]+)?$/ || $8 !~ /^[0-9]+([.][0-9]+)?$/ || $9 !~ /^[0-9]+$/) exit 1; n++ } END { if (n!=100) exit 1 }'\'' "$RUNNER_TEMP/ferrovia-rust/measurements.csv"
           '
+      - name: Validate cold-only runner and resume
+        run: nix shell --inputs-from . nixpkgs#sccache nixpkgs#time --command bash scripts/cold-check.sh
       - name: Validate exact Nix desktop entry point
         run: |
           FERROVIA_QA_PARENT="$RUNNER_TEMP/qa" bash scripts/local-qa.sh
@@ -55,6 +58,10 @@ jobs:
         with:
           name: adapter-smoke
           path: |
+            ${{ runner.temp }}/c02-*/measurements.csv
+            ${{ runner.temp }}/c02-*/plan.tsv
+            ${{ runner.temp }}/c02-*/block-*/T*/cold.stderr
+            ${{ runner.temp }}/c02-*/block-*/T*/cold-check.stdout
             ${{ runner.temp }}/qa/qa-*/qa-evidence.tar.gz
             ${{ runner.temp }}/qa/qa-*/provision.log
             ${{ runner.temp }}/ferrovia-rust/measurements.csv

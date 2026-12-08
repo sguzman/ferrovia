@@ -25,7 +25,7 @@ fn execute(paths: &Paths, provisioned: &Path, root: &Path, cold: Option<(&str, u
     let identity = provenance::capture(paths, provisioned)?;
     if !resume { fs::create_dir(root)?; }
     let plan = format!("schema\t3\npolicy\tmatched-dev-v1\njobs\t2\nseed\t{seed}\nblocks\t{blocks}\ncommit\t{}\n", std::env::var("FERROVIA_COMMIT").or_else(|_| std::env::var("GITHUB_SHA")).map_err(|_| error("source commit required"))?);
-    let plan = if let Some((family, loc, profile, _, expected)) = &cold { format!("{plan}campaign\tC02\nfamily\t{family}\nloc\t{loc}\nprofile\t{}\nexpected\t{expected}\n", profile.name()) } else { plan };
+    let plan = if let Some((family, loc, profile, _, expected)) = &cold { format!("{}campaign\tC02\nfamily\t{family}\nloc\t{loc}\nprofile\t{}\nexpected\t{expected}\n", plan.replace("matched-dev-v1", if profile.name() == "release" { "matched-release-v1" } else { "matched-dev-v1" }), profile.name()) } else { plan };
     let root = root.canonicalize()?;
     if resume {
         if fs::read_to_string(root.join("plan.tsv"))? != plan { return Err(error("resume plan mismatch")); }
