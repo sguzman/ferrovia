@@ -1,0 +1,23 @@
+name: C02 workload correctness
+on:
+  push:
+    paths:
+      - src/**
+      - Cargo.toml
+      - Cargo.lock
+      - flake.nix
+      - flake.lock
+      - scripts/workload-check.sh
+      - .github/workflows/workload-check.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  workloads:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: cachix/install-nix-action@v31
+      - name: Compile and execute generated workloads
+        run: nix develop --no-write-lock-file --command bash scripts/workload-check.sh

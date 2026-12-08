@@ -27,3 +27,5 @@ All 20 rows, per-cell rows, expected executable outputs, exit codes, and raw CPU
 
 ## C02 active
 Deterministic exact-LOC generator v1 implemented for integer, trait-mediated and macro syntax workloads; 1M tier opt-in gated. Unit tests authored; compile/run validation pending. Trait family is not yet monomorphization-heavy. Next: executable correctness CI and cold-only profile/repetition integration. See docs/c02-workloads.md.
+
+Generator v1 unit/regression CI passed (48160969924, 48160969943). Added pinned-Nix executable correctness CI for three families at 100/1k/10k LOC in debug and release (18 checks); pending execution. Larger tiers retain source-generation tests, not yet compiled. Next cold-only runner integration.
