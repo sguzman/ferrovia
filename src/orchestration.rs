@@ -11,7 +11,7 @@ pub fn run(paths: &Paths, provisioned: &Path, root: &Path) -> io::Result<()> {
     let resume = std::env::var("FERROVIA_RESUME").as_deref() == Ok("1");
     let pause_after = std::env::var("FERROVIA_PAUSE_AFTER").ok().map(|v| v.parse::<usize>().map_err(|_| error("invalid pause count"))).transpose()?;
     if !resume { fs::create_dir(root)?; }
-    let plan = format!("schema\t2\nseed\t{seed}\nblocks\t{blocks}\ncommit\t{}\n", std::env::var("GITHUB_SHA").map_err(|_| error("CI commit required"))?);
+    let plan = format!("schema\t3\npolicy\tmatched-dev-v1\njobs\t2\nseed\t{seed}\nblocks\t{blocks}\ncommit\t{}\n", std::env::var("GITHUB_SHA").map_err(|_| error("CI commit required"))?);
     let root = root.canonicalize()?;
     if resume {
         if fs::read_to_string(root.join("plan.tsv"))? != plan { return Err(error("resume plan mismatch")); }
@@ -91,6 +91,12 @@ pub fn run(paths: &Paths, provisioned: &Path, root: &Path) -> io::Result<()> {
                     let out = resources::timed(&cmd, &report)?;
                     let elapsed = start.elapsed().as_nanos();
                     record(&d, scenario, &out)?;
+                    if tool == Tool::Forge || tool == Tool::ForgeLlvm {
+                        let stderr = String::from_utf8_lossy(&out.stderr);
+                        if stderr.lines().any(|line| line.contains("forge: warning:")) {
+                            return Err(error("Forge warning requires backend review"));
+                        }
+                    }
                     let usage = resources::read(&report)?;
                     let binary = target.join("debug/fixture");
                     let bytes = fs::metadata(&binary)?.len();

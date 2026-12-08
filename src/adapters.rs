@@ -82,6 +82,12 @@ impl Paths {
             .env("CARGO", &self.cargo)
             .env("CARGO_NET_OFFLINE", "true")
             .env("CARGO_INCREMENTAL", "0")
+            .env("CARGO_PROFILE_DEV_OPT_LEVEL", "0")
+            .env("CARGO_PROFILE_DEV_DEBUG", "2")
+            .env("CARGO_PROFILE_DEV_LTO", "false")
+            .env("CARGO_PROFILE_DEV_CODEGEN_UNITS", "16")
+            .env("CARGO_PROFILE_DEV_PANIC", "unwind")
+            .env("CARGO_PROFILE_DEV_STRIP", "none")
             .env("LANG", "C.UTF-8");
         match tool {
             Tool::Cargo => {},
@@ -100,7 +106,10 @@ impl Paths {
                     .env("FORGE_OFFLINE", "1")
                     .env("FORGE_CARGO", &self.cargo)
                     .env("FORGE_RUSTC", &self.rustc)
-                    .env("FORGE_VERBOSE", "1");
+                    .env("FORGE_VERBOSE", "1")
+                    .env("FORGE_THREADS", "1")
+                    .env("FORGE_CODEGEN_THREADS", "1")
+                    .env("FORGE_LTO", "0");
             }
         }
         Ok(c)
