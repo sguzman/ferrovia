@@ -1,0 +1,3 @@
+# C01 desktop QA
+
+From a clean checkout on the x86_64 Linux target, run `bash scripts/local-qa.sh`. Requires rustup, curl, sccache 0.12-compatible Unix sockets, GNU time at /usr/bin/time, compiler/linker, git and standard GNU utilities. No sudo. Downloads pinned tools into a new private directory under ~/.cache/ferrovia; retains everything on failure. Does not delete user caches. One block, 20 correctness checks. Upload the evidence tarball printed on success (inspect logs for local paths before sharing); on failure provide terminal output and provision.log or failing cell logs. No ranking from this smoke run. CI validates the Rust engine, not the desktop wrapper itself.
