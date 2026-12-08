@@ -1,4 +1,4 @@
-use crate::{adapters::{Paths, Tool}, error, record, schedule};
+use crate::{adapters::{Paths, Tool}, error, record, schedule, resources};
 use std::{fs, io::{self, Write}, path::Path, process::Command, time::Instant};
 
 pub fn run(paths: &Paths, provisioned: &Path, root: &Path) -> io::Result<()> {
@@ -11,7 +11,7 @@ pub fn run(paths: &Paths, provisioned: &Path, root: &Path) -> io::Result<()> {
     fs::create_dir(root)?;
     let root = root.canonicalize()?;
     let mut csv = fs::File::create(root.join("measurements.csv"))?;
-    writeln!(csv, "block,position,tool,scenario,wall_ns,binary_bytes,correct")?;
+    writeln!(csv, "block,position,tool,scenario,wall_ns,binary_bytes,user_cpu_s,system_cpu_s,max_rss_kib,correct")?;
     fs::write(root.join("plan.tsv"), format!("seed\t{seed}\nblocks\t{blocks}\n"))?;
     let mut order_file = fs::File::create(root.join("order.tsv"))?;
     writeln!(order_file, "block\tposition\ttool")?;
@@ -54,17 +54,19 @@ pub fn run(paths: &Paths, provisioned: &Path, root: &Path) -> io::Result<()> {
                     let target = d.join(if scenario == "fresh" { "fresh-target" } else { "target" });
                     let mut cmd = make()?;
                     cmd.args(tool.build_args(&target, 2));
+                    let report = d.join(format!("{scenario}.usage.tsv"));
                     let start = Instant::now();
-                    let out = cmd.output()?;
+                    let out = resources::timed(&cmd, &report)?;
                     let elapsed = start.elapsed().as_nanos();
                     record(&d, scenario, &out)?;
+                    let usage = resources::read(&report)?;
                     let binary = target.join("debug/fixture");
                     let bytes = fs::metadata(&binary)?.len();
                     let check = Command::new(binary).arg("5").output()?;
                     record(&d, &format!("{scenario}-check"), &check)?;
                     let correct = String::from_utf8_lossy(&check.stdout).trim() ==
                         if matches!(scenario, "cold" | "warm") { "38" } else { "39" };
-                    writeln!(csv, "{block},{position},{},{scenario},{elapsed},{bytes},{correct}", tool.id())?;
+                    writeln!(csv, "{block},{position},{},{scenario},{elapsed},{bytes},{},{},{},{correct}", tool.id(), usage.user_seconds, usage.system_seconds, usage.max_rss_kib)?;
                     csv.sync_all()?;
                     if !correct { return Err(error("incorrect fixture result")); }
                 }

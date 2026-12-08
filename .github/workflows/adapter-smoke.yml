@@ -32,6 +32,7 @@ jobs:
             FERROVIA_BLOCKS=5 FERROVIA_SEED=42 cargo run --locked -- adapter-smoke "$tools" "$RUNNER_TEMP/ferrovia-rust" "$(rustup which --toolchain "$RUST_VERSION" cargo)" "$(rustup which --toolchain "$RUST_VERSION" rustc)" "$(find "$tools/mbx" -type f -name mbx -print -quit)" "$(command -v sccache)" "${RUSTUP_HOME:-$HOME/.rustup}"
             test "$(cat "$RUNNER_TEMP/ferrovia-rust/status")" = passed
             test "$(grep -c ",true$" "$RUNNER_TEMP/ferrovia-rust/measurements.csv")" = 100
+            awk -F, '\''NR>1 { if (NF!=10 || $7 !~ /^[0-9]+([.][0-9]+)?$/ || $8 !~ /^[0-9]+([.][0-9]+)?$/ || $9 !~ /^[0-9]+$/) exit 1; n++ } END { if (n!=100) exit 1 }'\'' "$RUNNER_TEMP/ferrovia-rust/measurements.csv"
           '
       - uses: actions/upload-artifact@v4
         if: always()
@@ -43,6 +44,7 @@ jobs:
             ${{ runner.temp }}/ferrovia-rust/plan.tsv
             ${{ runner.temp }}/ferrovia-rust/order.tsv
             ${{ runner.temp }}/ferrovia-rust/block-*/T*/status
+            ${{ runner.temp }}/ferrovia-rust/block-*/T*/*.usage.tsv
             ${{ runner.temp }}/ferrovia-rust/block-*/T*/*.stderr
             ${{ runner.temp }}/ferrovia-rust/block-*/T*/*.stdout
             ${{ runner.temp }}/ferrovia-adapters/T*/status
