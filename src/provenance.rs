@@ -1,9 +1,9 @@
 use std::{io, process::Command, path::Path};
-use crate::{adapters::Paths, error};
+use crate::{adapters::Paths, error, resources};
 
 fn tree_digest(root: &Path) -> io::Result<String> {
     // Stable relative paths, file contents and symlink targets; no timestamps.
-    let out = Command::new("/bin/bash").args(["-euo", "pipefail", "-c",
+    let out = Command::new("bash").args(["-euo", "pipefail", "-c",
         "cd \"$1\"; { find . -type f -print0 | LC_ALL=C sort -z | xargs -0 -r sha256sum; find . -type l -printf '%p %l\\n' | LC_ALL=C sort; } | sha256sum",
         "ferrovia-tree",]).arg(root).output()?;
     if !out.status.success() { return Err(error("tree fingerprint failed")); }
@@ -12,12 +12,13 @@ fn tree_digest(root: &Path) -> io::Result<String> {
 
 pub fn capture(paths: &Paths, provisioned: &Path) -> io::Result<String> {
     let mut result = String::new();
+    let time = resources::time_program()?;
     for (label, path) in [
         ("cargo", paths.cargo.as_path()), ("rustc", paths.rustc.as_path()),
         ("mbx", paths.mbx.as_path()), ("forge", paths.forge.as_path()),
-        ("sccache", paths.sccache.as_path()), ("time", Path::new("/usr/bin/time")),
+        ("sccache", paths.sccache.as_path()), ("time", time.as_path()),
     ] {
-        let out = Command::new("/usr/bin/sha256sum").arg(path).output()?;
+        let out = Command::new("sha256sum").arg(path).output()?;
         if !out.status.success() { return Err(error(format!("hash failed: {label}"))); }
         let hash = String::from_utf8_lossy(&out.stdout).split_whitespace().next().unwrap_or("").to_owned();
         if hash.len() != 64 || !hash.bytes().all(|b| b.is_ascii_hexdigit()) { return Err(error("invalid hash")); }
@@ -33,11 +34,11 @@ pub fn capture(paths: &Paths, provisioned: &Path) -> io::Result<String> {
     let sysroot = String::from_utf8_lossy(&sysroot.stdout);
     result.push_str(&format!("sysroot-tree\t{}\n", tree_digest(Path::new(sysroot.trim()))?));
     result.push_str(&format!("forge-tree\t{}\n", tree_digest(&provisioned.join("forge"))?));
-    let out = Command::new("/usr/bin/uname").args(["-s","-r","-m"]).output()?;
+    let out = Command::new("uname").args(["-s","-r","-m"]).output()?;
     if !out.status.success() { return Err(error("uname failed")); }
     result.push_str(&format!("kernel\t{}\n", String::from_utf8_lossy(&out.stdout).trim()));
     // Boot ID prevents cross-reboot resume; do not publish the raw identifier.
-    let out = Command::new("/usr/bin/sha256sum").arg("/proc/sys/kernel/random/boot_id").output()?;
+    let out = Command::new("sha256sum").arg("/proc/sys/kernel/random/boot_id").output()?;
     if !out.status.success() { return Err(error("boot identity unavailable")); }
     result.push_str(&format!("boot-sha256\t{}\n", String::from_utf8_lossy(&out.stdout).split_whitespace().next().unwrap_or("")));
     Ok(result)

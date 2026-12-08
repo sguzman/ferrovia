@@ -11,10 +11,10 @@ curl --fail --location --silent --show-error "$MBX_URL" -o "$root/mbx.tar.gz"
 echo "$MBX_SHA256  $root/mbx.tar.gz" | sha256sum -c -
 tar -xzf "$root/forge.tar.gz" -C "$FORGE_HOME"
 tar -xzf "$root/mbx.tar.gz" -C "$root/mbx"
-# Only run in an isolated CI runner; no modifications to user's default toolchain.
+# CI or the private Rustup home supplied by local-qa.sh.
 rustup toolchain install "$RUST_VERSION" --profile minimal --component llvm-tools
 export RUSTUP_TOOLCHAIN="$RUST_VERSION"
-export PATH="$FORGE_HOME/bin:$PATH"
+export PATH="$FORGE_HOME/bin:$(dirname "$(rustup which --toolchain "$RUST_VERSION" cargo)"):$PATH"
 mbx="$(find "$root/mbx" -type f -name mbx -print -quit)"
 test -n "$mbx"
 rustc -vV

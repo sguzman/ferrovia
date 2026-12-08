@@ -17,3 +17,5 @@ Updated 2026-12-08. Approved scope: C01–C10 in docs/campaigns.md. Main branch 
 Do not start C02 until C01 acceptance is satisfied. Continue means execute the next unfinished item. Do not fabricate results or repeatedly rebuild the harness/dependencies unless changes require it. Keep evidence in the repo and update this file after each verified milestone.
 
 Desktop QA attempt reported no output; actual failure unknown. Added explicit prerequisite diagnostics, live provisioning output and per-build progress. Retry target QA; new CI pending.
+
+Desktop QA diagnostic identified missing /usr/bin/time. Do not install host packages. Corrected design: pinned Nix QA shell supplies GNU time, sccache, Rustup and support tools, time path shared by measurement and provenance. Existing native host linker retained for upstream GNU binaries; no host package changes. CI now exercises exact desktop entry point as well as 100-cell integration. Verify CI before asking user to retry.

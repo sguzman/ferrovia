@@ -73,7 +73,7 @@ pub fn run(paths: &Paths, provisioned: &Path, root: &Path) -> io::Result<()> {
             let math = d.join("fixture/math/src/lib.rs");
             fs::write(&math, source(3))?;
             if matches!(tool, Tool::Forge | Tool::ForgeLlvm) {
-                let copy = Command::new("/usr/bin/cp").args(["-a"]).arg(provisioned.join("forge")).arg(d.join("forge")).output()?;
+                let copy = Command::new("cp").args(["-a"]).arg(provisioned.join("forge")).arg(d.join("forge")).output()?;
                 record(&d, "provision", &copy)?;
             }
             let make = || paths.command(tool, &d, 2);

@@ -22,8 +22,22 @@ impl Usage {
 
 // GNU time measures its waited-for descendants, not pre-existing cache daemons.
 // Maximum RSS is not the simultaneous aggregate memory of the process tree.
+pub fn time_program() -> io::Result<std::path::PathBuf> {
+    if let Some(path) = std::env::var_os("FERROVIA_TIME") {
+        let path = std::path::PathBuf::from(path);
+        if path.is_absolute() && path.is_file() { return Ok(path); }
+        return Err(io::Error::new(io::ErrorKind::InvalidInput, "FERROVIA_TIME must be an absolute executable path"));
+    }
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    for dir in std::env::split_paths(&path) {
+        let candidate = dir.join("time");
+        if candidate.is_absolute() && candidate.is_file() { return Ok(candidate); }
+    }
+    Err(io::Error::new(io::ErrorKind::NotFound, "GNU time not found; enter the pinned Nix QA shell"))
+}
+
 pub fn timed(cmd: &Command, report: &Path) -> io::Result<Output> {
-    let mut wrapper = Command::new("/usr/bin/time");
+    let mut wrapper = Command::new(time_program()?);
     wrapper.env_clear();
     for (k, v) in cmd.get_envs() {
         if let Some(v) = v { wrapper.env(k, v); }

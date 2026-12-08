@@ -5,6 +5,9 @@ on:
       - src/**
       - Cargo.toml
       - Cargo.lock
+      - flake.nix
+      - flake.lock
+      - scripts/local-qa.sh
       - scripts/adapter-smoke.sh
       - scripts/provision-probe.sh
       - toolchains/releases.env
@@ -26,7 +29,8 @@ jobs:
           nix shell --inputs-from . nixpkgs#sccache --command bash scripts/adapter-smoke.sh "$RUNNER_TEMP/ferrovia-tools" "$RUNNER_TEMP/ferrovia-adapters"
       - name: Validate Rust orchestration
         run: |
-          nix shell --inputs-from . nixpkgs#sccache --command bash -eu -c '
+          nix shell --inputs-from . nixpkgs#sccache nixpkgs#time --command bash -eu -c '
+            export FERROVIA_TIME="$(type -P time)"
             source toolchains/releases.env
             tools="$RUNNER_TEMP/ferrovia-tools"
             if FERROVIA_BLOCKS=5 FERROVIA_PAUSE_AFTER=2 FERROVIA_SEED=42 cargo run --locked -- adapter-smoke "$tools" "$RUNNER_TEMP/ferrovia-rust" "$(rustup which --toolchain "$RUST_VERSION" cargo)" "$(rustup which --toolchain "$RUST_VERSION" rustc)" "$(find "$tools/mbx" -type f -name mbx -print -quit)" "$(command -v sccache)" "${RUSTUP_HOME:-$HOME/.rustup}"; then exit 1; fi
@@ -43,11 +47,16 @@ jobs:
             test "$(grep -c ",true$" "$RUNNER_TEMP/ferrovia-rust/measurements.csv")" = 100
             awk -F, '\''NR>1 { if (NF!=10 || $7 !~ /^[0-9]+([.][0-9]+)?$/ || $8 !~ /^[0-9]+([.][0-9]+)?$/ || $9 !~ /^[0-9]+$/) exit 1; n++ } END { if (n!=100) exit 1 }'\'' "$RUNNER_TEMP/ferrovia-rust/measurements.csv"
           '
+      - name: Validate exact Nix desktop entry point
+        run: |
+          FERROVIA_QA_PARENT="$RUNNER_TEMP/qa" bash scripts/local-qa.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: adapter-smoke
           path: |
+            ${{ runner.temp }}/qa/qa-*/qa-evidence.tar.gz
+            ${{ runner.temp }}/qa/qa-*/provision.log
             ${{ runner.temp }}/ferrovia-rust/measurements.csv
             ${{ runner.temp }}/ferrovia-rust/status
             ${{ runner.temp }}/ferrovia-rust/provenance.tsv
