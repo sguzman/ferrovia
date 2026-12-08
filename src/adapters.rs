@@ -42,6 +42,34 @@ impl Tool {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Profile { Debug, Release }
+
+impl Profile {
+    pub fn parse(s: &str) -> io::Result<Self> {
+        match s {
+            "debug" => Ok(Self::Debug),
+            "release" => Ok(Self::Release),
+            _ => Err(io::Error::new(io::ErrorKind::InvalidInput, "expected debug or release")),
+        }
+    }
+    pub fn name(self) -> &'static str {
+        match self { Self::Debug => "debug", Self::Release => "release" }
+    }
+    pub fn apply(self, cmd: &mut Command) {
+        if self == Self::Release {
+            cmd.arg("--release")
+                .env("CARGO_PROFILE_RELEASE_OPT_LEVEL", "3")
+                .env("CARGO_PROFILE_RELEASE_DEBUG", "0")
+                .env("CARGO_PROFILE_RELEASE_LTO", "false")
+                .env("CARGO_PROFILE_RELEASE_CODEGEN_UNITS", "16")
+                .env("CARGO_PROFILE_RELEASE_PANIC", "unwind")
+                .env("CARGO_PROFILE_RELEASE_STRIP", "none")
+                .env("CARGO_PROFILE_RELEASE_INCREMENTAL", "false");
+        }
+    }
+}
+
 pub struct Paths {
     pub cargo: PathBuf,
     pub rustc: PathBuf,

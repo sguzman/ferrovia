@@ -29,3 +29,5 @@ All 20 rows, per-cell rows, expected executable outputs, exit codes, and raw CPU
 Deterministic exact-LOC generator v1 implemented for integer, trait-mediated and macro syntax workloads; 1M tier opt-in gated. Unit tests authored; compile/run validation pending. Trait family is not yet monomorphization-heavy. Next: executable correctness CI and cold-only profile/repetition integration. See docs/c02-workloads.md.
 
 Generator v1 unit/regression CI passed (48160969924, 48160969943). Added pinned-Nix executable correctness CI for three families at 100/1k/10k LOC in debug and release (18 checks); pending execution. Larger tiers retain source-generation tests, not yet compiled. Next cold-only runner integration.
+
+C02 cold-only runner integrated with existing isolation, plan/resume, timing and checksum checks. Single family/LOC/profile per run; release requested opt3/debug0/LTO off/CGU16/incremental off; effective Forge release settings not yet verified. 1M blocked in runner. CI compilation and explicit cold matrix execution pending; do not run on desktop yet.

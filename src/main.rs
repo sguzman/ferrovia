@@ -104,7 +104,7 @@ fn main() -> io::Result<()> {
     let args: Vec<_> = env::args_os().skip(1).collect();
     match args.as_slice() {
         [mode] if mode == "matrix" => { adapters::print_matrix(); Ok(()) },
-        [mode, tools, dir, cargo, rustc, mbx, sccache, rustup] if mode == "adapter-smoke" => {
+        [mode, tools, dir, cargo, rustc, mbx, sccache, rustup, rest @ ..] if mode == "adapter-smoke" || mode == "cold" => {
             let paths = adapters::Paths {
                 cargo: cargo.into(), rustc: rustc.into(), mbx: mbx.into(),
                 forge: Path::new(tools).join("forge/bin/forge"),
@@ -112,7 +112,14 @@ fn main() -> io::Result<()> {
                 rust_version: "1.100.1".into(),
                 path: std::env::join_paths([Path::new(cargo).parent().ok_or_else(|| error("cargo path"))?, Path::new("/usr/bin"), Path::new("/bin")]).map_err(|e| error(e.to_string()))?,
             };
-            orchestration::run(&paths, Path::new(tools), Path::new(dir))
+            match (mode.to_str(), rest) {
+                (Some("adapter-smoke"), []) => orchestration::run(&paths, Path::new(tools), Path::new(dir)),
+                (Some("cold"), [family, loc, profile]) => orchestration::cold(&paths, Path::new(tools), Path::new(dir),
+                    family.to_str().ok_or_else(|| error("invalid family"))?,
+                    loc.to_str().and_then(|s| s.parse().ok()).ok_or_else(|| error("invalid LOC"))?,
+                    adapters::Profile::parse(profile.to_str().unwrap_or(""))?),
+                _ => Err(error("cold requires family LOC profile after tool paths")),
+            }
         },
         [mode, family, loc, dir] if mode == "generate" => {
             let family = family.to_str().ok_or_else(|| error("invalid family"))?;

@@ -2,6 +2,18 @@ use crate::{adapters::{Paths, Tool}, error, record, schedule, resources, provena
 use std::{fs, io::{self, Write}, path::Path, process::Command, time::Instant};
 
 pub fn run(paths: &Paths, provisioned: &Path, root: &Path) -> io::Result<()> {
+    execute(paths, provisioned, root, None)
+}
+
+pub fn cold(paths: &Paths, provisioned: &Path, root: &Path, family: &str, loc: usize, profile: crate::adapters::Profile) -> io::Result<()> {
+    if loc == 1_000_000 { return Err(error("million-line benchmark not enabled pending feasibility")); }
+    let (source, expected) = crate::workloads::source(family, loc)?;
+    execute(paths, provisioned, root, Some((family, loc, profile, source, expected)))
+}
+
+fn execute(paths: &Paths, provisioned: &Path, root: &Path, cold: Option<(&str, usize, crate::adapters::Profile, String, u64)>) -> io::Result<()> {
+    let scenarios: &[&str] = if cold.is_some() { &["cold"] } else { &["cold","warm","edit","fresh"] };
+    let profile = cold.as_ref().map(|c| c.2).unwrap_or(crate::adapters::Profile::Debug);
     if std::env::var("CI").as_deref() != Ok("true") && std::env::var("FERROVIA_LOCAL_QA").as_deref() != Ok("1") {
         return Err(error("explicit local QA opt-in required"));
     }
@@ -13,6 +25,7 @@ pub fn run(paths: &Paths, provisioned: &Path, root: &Path) -> io::Result<()> {
     let identity = provenance::capture(paths, provisioned)?;
     if !resume { fs::create_dir(root)?; }
     let plan = format!("schema\t3\npolicy\tmatched-dev-v1\njobs\t2\nseed\t{seed}\nblocks\t{blocks}\ncommit\t{}\n", std::env::var("FERROVIA_COMMIT").or_else(|_| std::env::var("GITHUB_SHA")).map_err(|_| error("source commit required"))?);
+    let plan = if let Some((family, loc, profile, _, expected)) = &cold { format!("{plan}campaign\tC02\nfamily\t{family}\nloc\t{loc}\nprofile\t{}\nexpected\t{expected}\n", profile.name()) } else { plan };
     let root = root.canonicalize()?;
     if resume {
         if fs::read_to_string(root.join("plan.tsv"))? != plan { return Err(error("resume plan mismatch")); }
@@ -48,7 +61,7 @@ pub fn run(paths: &Paths, provisioned: &Path, root: &Path) -> io::Result<()> {
             if d.exists() {
                 if fs::read_to_string(d.join("status")).unwrap_or_default().trim() == "passed" {
                     let rows = fs::read_to_string(d.join("rows.csv"))?;
-                    if rows.lines().count() != 4 || !rows.lines().zip(["cold","warm","edit","fresh"]).all(|(row, scenario)| row.starts_with(&format!("{block},{position},{},{scenario},", tool.id())) && row.ends_with(",true")) { return Err(error("invalid completed cell")); }
+                    if rows.lines().count() != scenarios.len() || !rows.lines().zip(scenarios.iter().copied()).all(|(row, scenario)| row.starts_with(&format!("{block},{position},{},{scenario},", tool.id())) && row.ends_with(",true")) { return Err(error("invalid completed cell")); }
                     csv.write_all(rows.as_bytes())?;
                     csv.sync_all()?;
                     completed += 1;
@@ -72,6 +85,11 @@ pub fn run(paths: &Paths, provisioned: &Path, root: &Path) -> io::Result<()> {
             fs::write(d.join("fixture/src/main.rs"), "fn main(){let x:u64=std::env::args().nth(1).unwrap().parse().unwrap();println!(\"{}\",math::ferrovia_backend_probe(x));}\n")?;
             let math = d.join("fixture/math/src/lib.rs");
             fs::write(&math, source(3))?;
+            if let Some((_, _, _, src, _)) = &cold {
+                fs::write(d.join("fixture/Cargo.toml"), crate::MANIFEST)?;
+                fs::write(d.join("fixture/src/main.rs"), src)?;
+                fs::remove_dir_all(d.join("fixture/math"))?;
+            }
             if matches!(tool, Tool::Forge | Tool::ForgeLlvm) {
                 let copy = Command::new("cp").args(["-a"]).arg(provisioned.join("forge")).arg(d.join("forge")).output()?;
                 record(&d, "provision", &copy)?;
@@ -87,11 +105,12 @@ pub fn run(paths: &Paths, provisioned: &Path, root: &Path) -> io::Result<()> {
                 if !d.join("sccache.sock").exists() { return Err(error("private sccache socket missing")); }
             }
             let trials = (|| {
-                for scenario in ["cold", "warm", "edit", "fresh"] {
+                for &scenario in scenarios {
                     if scenario == "edit" { fs::write(&math, source(4))?; }
                     let target = d.join(if scenario == "fresh" { "fresh-target" } else { "target" });
                     let mut cmd = make()?;
                     cmd.args(tool.build_args(&target, 2));
+                    profile.apply(&mut cmd);
                     eprintln!("[block {}/{}] {}: {scenario}", block + 1, blocks, tool.id());
                     let report = d.join(format!("{scenario}.usage.tsv"));
                     let start = Instant::now();
@@ -105,12 +124,12 @@ pub fn run(paths: &Paths, provisioned: &Path, root: &Path) -> io::Result<()> {
                         }
                     }
                     let usage = resources::read(&report)?;
-                    let binary = target.join("debug/fixture");
+                    let binary = target.join(profile.name()).join("fixture");
                     let bytes = fs::metadata(&binary)?.len();
-                    let check = Command::new(binary).arg("5").output()?;
+                    let check = Command::new(binary).arg(if cold.is_some() { "12345" } else { "5" }).output()?;
                     record(&d, &format!("{scenario}-check"), &check)?;
-                    let correct = String::from_utf8_lossy(&check.stdout).trim() ==
-                        if matches!(scenario, "cold" | "warm") { "38" } else { "39" };
+                    let expected = if let Some(c) = &cold { c.4.to_string() } else if matches!(scenario, "cold" | "warm") { "38".into() } else { "39".into() };
+                    let correct = String::from_utf8_lossy(&check.stdout).trim() == expected;
                     writeln!(rows, "{block},{position},{},{scenario},{elapsed},{bytes},{},{},{},{correct}", tool.id(), usage.user_seconds, usage.system_seconds, usage.max_rss_kib)?;
                     rows.sync_all()?;
                     if !correct { return Err(error("incorrect fixture result")); }
