@@ -1,5 +1,6 @@
 mod adapters;
 mod orchestration;
+mod schedule;
 
 use std::{env, fs, io, path::Path, process::{Command, Output}, time::Instant};
 

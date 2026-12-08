@@ -1,18 +1,33 @@
-use crate::{adapters::{Paths, Tool}, error, record};
+use crate::{adapters::{Paths, Tool}, error, record, schedule};
 use std::{fs, io::{self, Write}, path::Path, process::Command, time::Instant};
 
 pub fn run(paths: &Paths, provisioned: &Path, root: &Path) -> io::Result<()> {
     if std::env::var("CI").as_deref() != Ok("true") {
         return Err(error("adapter smoke currently restricted to isolated CI runners"));
     }
+    let blocks: usize = std::env::var("FERROVIA_BLOCKS").unwrap_or_else(|_| "1".into()).parse().map_err(|_| error("invalid block count"))?;
+    let seed: u64 = std::env::var("FERROVIA_SEED").unwrap_or_else(|_| "42".into()).parse().map_err(|_| error("invalid seed"))?;
+    if !(1..=20).contains(&blocks) { return Err(error("block count must be 1..=20")); }
     fs::create_dir(root)?;
     let root = root.canonicalize()?;
     let mut csv = fs::File::create(root.join("measurements.csv"))?;
-    writeln!(csv, "tool,scenario,wall_ns,binary_bytes,correct")?;
+    writeln!(csv, "block,position,tool,scenario,wall_ns,binary_bytes,correct")?;
+    fs::write(root.join("plan.tsv"), format!("seed\t{seed}\nblocks\t{blocks}\n"))?;
+    let mut order_file = fs::File::create(root.join("order.tsv"))?;
+    writeln!(order_file, "block\tposition\ttool")?;
+    for block in 0..blocks {
+        for (position, tool) in schedule::order(seed, block).into_iter().enumerate() {
+            writeln!(order_file, "{block}\t{position}\t{}", tool.id())?;
+        }
+    }
+    order_file.sync_all()?;
     fs::write(root.join("status"), "running\n")?;
     let result = (|| {
-        for tool in Tool::ALL {
-            let d = root.join(tool.id());
+        for block in 0..blocks {
+          let block_root = root.join(format!("block-{block:03}"));
+          fs::create_dir(&block_root)?;
+          for (position, tool) in schedule::order(seed, block).into_iter().enumerate() {
+            let d = block_root.join(tool.id());
             for sub in ["home", "cargo", "cache", "fixture/src", "fixture/math/src"] {
                 fs::create_dir_all(d.join(sub))?;
             }
@@ -49,7 +64,7 @@ pub fn run(paths: &Paths, provisioned: &Path, root: &Path) -> io::Result<()> {
                     record(&d, &format!("{scenario}-check"), &check)?;
                     let correct = String::from_utf8_lossy(&check.stdout).trim() ==
                         if matches!(scenario, "cold" | "warm") { "38" } else { "39" };
-                    writeln!(csv, "{},{scenario},{elapsed},{bytes},{correct}", tool.id())?;
+                    writeln!(csv, "{block},{position},{},{scenario},{elapsed},{bytes},{correct}", tool.id())?;
                     csv.sync_all()?;
                     if !correct { return Err(error("incorrect fixture result")); }
                 }
@@ -63,6 +78,7 @@ pub fn run(paths: &Paths, provisioned: &Path, root: &Path) -> io::Result<()> {
                 record(&d, "cache-stop", &stop?)?;
             } else { trials?; }
             fs::write(d.join("status"), "passed\n")?;
+          }
         }
         Ok(())
     })();
