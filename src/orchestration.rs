@@ -92,6 +92,7 @@ pub fn run(paths: &Paths, provisioned: &Path, root: &Path) -> io::Result<()> {
                     let target = d.join(if scenario == "fresh" { "fresh-target" } else { "target" });
                     let mut cmd = make()?;
                     cmd.args(tool.build_args(&target, 2));
+                    eprintln!("[block {}/{}] {}: {scenario}", block + 1, blocks, tool.id());
                     let report = d.join(format!("{scenario}.usage.tsv"));
                     let start = Instant::now();
                     let out = resources::timed(&cmd, &report)?;
