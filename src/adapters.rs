@@ -94,7 +94,7 @@ impl Paths {
             Tool::Sccache => {
                 c.env("RUSTC_WRAPPER", &self.sccache)
                     .env("SCCACHE_DIR", root.join("cache/sccache"))
-                    .env("SCCACHE_SERVER_PORT", "45217");
+                    .env("SCCACHE_SERVER_UDS", root.join("sccache.sock"));
             },
             Tool::Mbx => {
                 c.env("MBX_CACHE_DIR", root.join("cache/mbx"))

@@ -10,6 +10,9 @@ test -x /usr/bin/time
 root="$(realpath -m "$HOME/.cache/ferrovia/qa-$(date -u +%Y%m%dT%H%M%SZ)-$$")"
 mkdir -p "$(dirname "$root")"
 mkdir "$root"
+echo "QA directory: $root"
+# Unix sockets have a short kernel path limit; fail before provisioning.
+if (( ${#root} + 36 >= 108 )); then echo "QA directory path too long for private sccache socket" >&2; exit 1; fi
 export RUSTUP_HOME="$root/rustup" CARGO_HOME="$root/cargo"
 export FORGE_HOME="$root/tools/forge"
 export FERROVIA_LOCAL_QA=1 FERROVIA_BLOCKS=1 FERROVIA_SEED=42
@@ -18,7 +21,7 @@ unset FERROVIA_RESUME FERROVIA_PAUSE_AFTER
 # Private toolchain setup uses the same pinned release probe as CI.
 bash scripts/provision-probe.sh "$root/tools" >"$root/provision.log" 2>&1
 source toolchains/releases.env
-cargo +"$RUST_VERSION" build --locked --offline --target-dir "$root/harness"
+"$(rustup which --toolchain "$RUST_VERSION" cargo)" build --locked --offline --target-dir "$root/harness"
 mbx="$(find "$root/tools/mbx" -type f -name mbx -print -quit)"
 "$root/harness/debug/ferrovia" adapter-smoke "$root/tools" "$root/run" \
   "$(rustup which --toolchain "$RUST_VERSION" cargo)" "$(rustup which --toolchain "$RUST_VERSION" rustc)" \

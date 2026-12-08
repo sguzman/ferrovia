@@ -80,9 +80,11 @@ pub fn run(paths: &Paths, provisioned: &Path, root: &Path) -> io::Result<()> {
             let mut lock = paths.command(Tool::Cargo, &d, 2)?;
             record(&d, "lock", &lock.args(["generate-lockfile", "--offline"]).output()?)?;
             if tool == Tool::Sccache {
+                if d.join("sccache.sock").exists() { return Err(error("unexpected existing cache socket")); }
                 // Use the same isolated environment as the Cargo adapter.
                 let mut c = cache_cmd(paths, &d)?;
                 record(&d, "cache-start", &c.arg("--start-server").output()?)?;
+                if !d.join("sccache.sock").exists() { return Err(error("private sccache socket missing")); }
             }
             let trials = (|| {
                 for scenario in ["cold", "warm", "edit", "fresh"] {
