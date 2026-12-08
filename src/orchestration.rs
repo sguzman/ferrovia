@@ -8,11 +8,23 @@ pub fn run(paths: &Paths, provisioned: &Path, root: &Path) -> io::Result<()> {
     let blocks: usize = std::env::var("FERROVIA_BLOCKS").unwrap_or_else(|_| "1".into()).parse().map_err(|_| error("invalid block count"))?;
     let seed: u64 = std::env::var("FERROVIA_SEED").unwrap_or_else(|_| "42".into()).parse().map_err(|_| error("invalid seed"))?;
     if !(1..=20).contains(&blocks) { return Err(error("block count must be 1..=20")); }
-    fs::create_dir(root)?;
+    let resume = std::env::var("FERROVIA_RESUME").as_deref() == Ok("1");
+    let pause_after = std::env::var("FERROVIA_PAUSE_AFTER").ok().map(|v| v.parse::<usize>().map_err(|_| error("invalid pause count"))).transpose()?;
+    if !resume { fs::create_dir(root)?; }
+    let plan = format!("schema\t2\nseed\t{seed}\nblocks\t{blocks}\ncommit\t{}\n", std::env::var("GITHUB_SHA").map_err(|_| error("CI commit required"))?);
     let root = root.canonicalize()?;
+    if resume {
+        if fs::read_to_string(root.join("plan.tsv"))? != plan { return Err(error("resume plan mismatch")); }
+        if fs::read_to_string(root.join("status"))?.trim() == "passed" { return Err(error("completed run is immutable")); }
+    } else { fs::write(root.join("plan.tsv"), &plan)?; }
+    // Exclusive lock is never silently removed after a crash. Operator must
+    // verify no surviving processes before removing it on an isolated runner.
+    let lock_path = root.join("run.lock");
+    let _lock = fs::OpenOptions::new().write(true).create_new(true).open(&lock_path)?;
+    let _guard = LockGuard(lock_path);
     let mut csv = fs::File::create(root.join("measurements.csv"))?;
     writeln!(csv, "block,position,tool,scenario,wall_ns,binary_bytes,user_cpu_s,system_cpu_s,max_rss_kib,correct")?;
-    fs::write(root.join("plan.tsv"), format!("seed\t{seed}\nblocks\t{blocks}\n"))?;
+
     let mut order_file = fs::File::create(root.join("order.tsv"))?;
     writeln!(order_file, "block\tposition\ttool")?;
     for block in 0..blocks {
@@ -22,12 +34,32 @@ pub fn run(paths: &Paths, provisioned: &Path, root: &Path) -> io::Result<()> {
     }
     order_file.sync_all()?;
     fs::write(root.join("status"), "running\n")?;
+    let mut completed = 0usize;
     let result = (|| {
         for block in 0..blocks {
           let block_root = root.join(format!("block-{block:03}"));
-          fs::create_dir(&block_root)?;
+          fs::create_dir_all(&block_root)?;
           for (position, tool) in schedule::order(seed, block).into_iter().enumerate() {
             let d = block_root.join(tool.id());
+            if d.exists() {
+                if fs::read_to_string(d.join("status")).unwrap_or_default().trim() == "passed" {
+                    let rows = fs::read_to_string(d.join("rows.csv"))?;
+                    if rows.lines().count() != 4 || !rows.lines().zip(["cold","warm","edit","fresh"]).all(|(row, scenario)| row.starts_with(&format!("{block},{position},{},{scenario},", tool.id())) && row.ends_with(",true")) { return Err(error("invalid completed cell")); }
+                    csv.write_all(rows.as_bytes())?;
+                    csv.sync_all()?;
+                    completed += 1;
+                    continue;
+                }
+                // Preserve incomplete evidence; repeat entire cell with fresh caches.
+                let mut n = 0;
+                loop {
+                    let archive = block_root.join(format!("{}-interrupted-{n}", tool.id()));
+                    if !archive.exists() { fs::rename(&d, archive)?; break; }
+                    n += 1;
+                }
+            }
+            fs::create_dir(&d)?;
+            let mut rows = fs::File::create(d.join("rows.csv"))?;
             for sub in ["home", "cargo", "cache", "fixture/src", "fixture/math/src"] {
                 fs::create_dir_all(d.join(sub))?;
             }
@@ -66,8 +98,8 @@ pub fn run(paths: &Paths, provisioned: &Path, root: &Path) -> io::Result<()> {
                     record(&d, &format!("{scenario}-check"), &check)?;
                     let correct = String::from_utf8_lossy(&check.stdout).trim() ==
                         if matches!(scenario, "cold" | "warm") { "38" } else { "39" };
-                    writeln!(csv, "{block},{position},{},{scenario},{elapsed},{bytes},{},{},{},{correct}", tool.id(), usage.user_seconds, usage.system_seconds, usage.max_rss_kib)?;
-                    csv.sync_all()?;
+                    writeln!(rows, "{block},{position},{},{scenario},{elapsed},{bytes},{},{},{},{correct}", tool.id(), usage.user_seconds, usage.system_seconds, usage.max_rss_kib)?;
+                    rows.sync_all()?;
                     if !correct { return Err(error("incorrect fixture result")); }
                 }
                 Ok(())
@@ -79,7 +111,13 @@ pub fn run(paths: &Paths, provisioned: &Path, root: &Path) -> io::Result<()> {
                 record(&d, "cache-stats", &stats?)?;
                 record(&d, "cache-stop", &stop?)?;
             } else { trials?; }
-            fs::write(d.join("status"), "passed\n")?;
+            rows.sync_all()?;
+            fs::write(d.join("status.tmp"), "passed\n")?;
+            fs::rename(d.join("status.tmp"), d.join("status"))?;
+            csv.write_all(&fs::read(d.join("rows.csv"))?)?;
+            csv.sync_all()?;
+            completed += 1;
+            if pause_after == Some(completed) { return Err(error("requested validation pause")); }
           }
         }
         Ok(())
@@ -87,6 +125,9 @@ pub fn run(paths: &Paths, provisioned: &Path, root: &Path) -> io::Result<()> {
     fs::write(root.join("status"), if result.is_ok() {"passed\n"} else {"failed\n"})?;
     result
 }
+
+struct LockGuard(std::path::PathBuf);
+impl Drop for LockGuard { fn drop(&mut self) { let _ = fs::remove_file(&self.0); } }
 
 fn source(delta: u64) -> String {
     format!("#[inline(never)] pub fn ferrovia_backend_probe(x:u64)->u64{{x.wrapping_mul(7).wrapping_add({delta})}}\n")

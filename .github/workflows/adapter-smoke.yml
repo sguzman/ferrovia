@@ -29,7 +29,11 @@ jobs:
           nix shell --inputs-from . nixpkgs#sccache --command bash -eu -c '
             source toolchains/releases.env
             tools="$RUNNER_TEMP/ferrovia-tools"
-            FERROVIA_BLOCKS=5 FERROVIA_SEED=42 cargo run --locked -- adapter-smoke "$tools" "$RUNNER_TEMP/ferrovia-rust" "$(rustup which --toolchain "$RUST_VERSION" cargo)" "$(rustup which --toolchain "$RUST_VERSION" rustc)" "$(find "$tools/mbx" -type f -name mbx -print -quit)" "$(command -v sccache)" "${RUSTUP_HOME:-$HOME/.rustup}"
+            if FERROVIA_BLOCKS=5 FERROVIA_PAUSE_AFTER=2 FERROVIA_SEED=42 cargo run --locked -- adapter-smoke "$tools" "$RUNNER_TEMP/ferrovia-rust" "$(rustup which --toolchain "$RUST_VERSION" cargo)" "$(rustup which --toolchain "$RUST_VERSION" rustc)" "$(find "$tools/mbx" -type f -name mbx -print -quit)" "$(command -v sccache)" "${RUSTUP_HOME:-$HOME/.rustup}"; then exit 1; fi
+            test "$(grep -c ",true$" "$RUNNER_TEMP/ferrovia-rust/measurements.csv")" = 8
+            find "$RUNNER_TEMP/ferrovia-rust/block-000" -name rows.csv -exec sha256sum {} + > "$RUNNER_TEMP/completed.sha"
+            FERROVIA_BLOCKS=5 FERROVIA_RESUME=1 FERROVIA_SEED=42 cargo run --locked -- adapter-smoke "$tools" "$RUNNER_TEMP/ferrovia-rust" "$(rustup which --toolchain "$RUST_VERSION" cargo)" "$(rustup which --toolchain "$RUST_VERSION" rustc)" "$(find "$tools/mbx" -type f -name mbx -print -quit)" "$(command -v sccache)" "${RUSTUP_HOME:-$HOME/.rustup}"
+            sha256sum -c "$RUNNER_TEMP/completed.sha"
             test "$(cat "$RUNNER_TEMP/ferrovia-rust/status")" = passed
             test "$(grep -c ",true$" "$RUNNER_TEMP/ferrovia-rust/measurements.csv")" = 100
             awk -F, '\''NR>1 { if (NF!=10 || $7 !~ /^[0-9]+([.][0-9]+)?$/ || $8 !~ /^[0-9]+([.][0-9]+)?$/ || $9 !~ /^[0-9]+$/) exit 1; n++ } END { if (n!=100) exit 1 }'\'' "$RUNNER_TEMP/ferrovia-rust/measurements.csv"
@@ -43,6 +47,7 @@ jobs:
             ${{ runner.temp }}/ferrovia-rust/status
             ${{ runner.temp }}/ferrovia-rust/plan.tsv
             ${{ runner.temp }}/ferrovia-rust/order.tsv
+            ${{ runner.temp }}/ferrovia-rust/block-*/T*/rows.csv
             ${{ runner.temp }}/ferrovia-rust/block-*/T*/status
             ${{ runner.temp }}/ferrovia-rust/block-*/T*/*.usage.tsv
             ${{ runner.temp }}/ferrovia-rust/block-*/T*/*.stderr
