@@ -1,4 +1,4 @@
-use crate::{adapters::{Paths, Tool}, error, record, schedule, resources};
+use crate::{adapters::{Paths, Tool}, error, record, schedule, resources, provenance};
 use std::{fs, io::{self, Write}, path::Path, process::Command, time::Instant};
 
 pub fn run(paths: &Paths, provisioned: &Path, root: &Path) -> io::Result<()> {
@@ -10,6 +10,7 @@ pub fn run(paths: &Paths, provisioned: &Path, root: &Path) -> io::Result<()> {
     if !(1..=20).contains(&blocks) { return Err(error("block count must be 1..=20")); }
     let resume = std::env::var("FERROVIA_RESUME").as_deref() == Ok("1");
     let pause_after = std::env::var("FERROVIA_PAUSE_AFTER").ok().map(|v| v.parse::<usize>().map_err(|_| error("invalid pause count"))).transpose()?;
+    let identity = provenance::capture(paths)?;
     if !resume { fs::create_dir(root)?; }
     let plan = format!("schema\t3\npolicy\tmatched-dev-v1\njobs\t2\nseed\t{seed}\nblocks\t{blocks}\ncommit\t{}\n", std::env::var("GITHUB_SHA").map_err(|_| error("CI commit required"))?);
     let root = root.canonicalize()?;
@@ -17,6 +18,9 @@ pub fn run(paths: &Paths, provisioned: &Path, root: &Path) -> io::Result<()> {
         if fs::read_to_string(root.join("plan.tsv"))? != plan { return Err(error("resume plan mismatch")); }
         if fs::read_to_string(root.join("status"))?.trim() == "passed" { return Err(error("completed run is immutable")); }
     } else { fs::write(root.join("plan.tsv"), &plan)?; }
+    if resume {
+        if fs::read_to_string(root.join("provenance.tsv"))? != identity { return Err(error("resume provenance mismatch")); }
+    } else { fs::write(root.join("provenance.tsv"), &identity)?; }
     // Exclusive lock is never silently removed after a crash. Operator must
     // verify no surviving processes before removing it on an isolated runner.
     let lock_path = root.join("run.lock");
